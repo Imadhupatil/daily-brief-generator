@@ -1,5 +1,7 @@
-from app.data_sources.weather import MockWeatherSource
-from app.data_sources.news import MockNewsSource
+import httpx
+
+from app.data_sources.weather import LiveWeatherSource, MockWeatherSource
+from app.data_sources.news import DEFAULT_FEEDS, LiveNewsSource, MockNewsSource
 from app.data_sources.factory import make_weather_source
 from app.config import Settings
 
@@ -23,3 +25,48 @@ def test_mock_news_source_never_empty_for_unmatched_interest():
     result = MockNewsSource().fetch(interests=["underwater basket weaving"])
     assert result["source"] == "mock"
     assert len(result["articles"]) > 0
+
+
+def test_live_weather_source_never_logs_api_key_on_failure(monkeypatch, caplog):
+    secret_key = "super-secret-openweather-key"
+
+    def fake_get(*args, **kwargs):
+        request = httpx.Request(
+            "GET",
+            "https://api.openweathermap.org/data/2.5/weather",
+            params={"appid": secret_key},
+        )
+        response = httpx.Response(401, request=request, text="Invalid API key")
+        response.raise_for_status()
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+
+    with caplog.at_level("WARNING"):
+        result = LiveWeatherSource(api_key=secret_key).fetch(city="Boston")
+
+    assert result["source"] == "mock"
+    assert secret_key not in caplog.text
+
+
+def test_live_news_source_fetches_with_timeout_and_skips_a_hanging_feed(monkeypatch):
+    good_rss = b"""<?xml version="1.0"?>
+    <rss><channel>
+      <item><title>New AI model released</title><description>AI breakthrough story</description></item>
+    </channel></rss>"""
+
+    def fake_get(url, timeout=None):
+        assert timeout is not None, "feed fetches must pass an explicit timeout"
+        if "bbci" in url:
+            raise httpx.TimeoutException("simulated hang")
+        response = httpx.Response(200, content=good_rss, request=httpx.Request("GET", url))
+        return response
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+
+    result = LiveNewsSource().fetch(interests=["ai"])
+    assert result["source"] == "live"
+    assert any("AI model" in a["title"] for a in result["articles"])
+
+
+def test_default_feeds_do_not_include_dead_reuters_feed():
+    assert not any("reuters" in feed for feed in DEFAULT_FEEDS)

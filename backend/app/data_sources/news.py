@@ -2,12 +2,15 @@ import logging
 from typing import List
 
 import feedparser
+import httpx
 
 logger = logging.getLogger(__name__)
 
+FEED_FETCH_TIMEOUT_SECONDS = 5.0
+
 DEFAULT_FEEDS = [
     "http://feeds.bbci.co.uk/news/world/rss.xml",
-    "http://feeds.reuters.com/reuters/topNews",
+    "https://www.theguardian.com/world/rss",
     "https://techcrunch.com/feed/",
 ]
 
@@ -29,21 +32,31 @@ class MockNewsSource:
 class LiveNewsSource:
     def fetch(self, interests: List[str]) -> dict:
         matched = []
-        try:
-            for feed_url in DEFAULT_FEEDS:
-                parsed = feedparser.parse(feed_url)
-                if parsed.bozo and not parsed.entries:
-                    continue
-                for entry in parsed.entries[:20]:
-                    title = entry.get("title", "")
-                    summary = entry.get("summary", "")
-                    text = f"{title} {summary}".lower()
-                    for interest in interests:
-                        if interest.lower() in text:
-                            matched.append({"title": title, "summary": summary, "interest": interest})
-                            break
-        except Exception as exc:
-            logger.warning("News feed fetch failed (%s), falling back to mock", exc)
+        for feed_url in DEFAULT_FEEDS:
+            try:
+                response = httpx.get(feed_url, timeout=FEED_FETCH_TIMEOUT_SECONDS)
+                response.raise_for_status()
+                parsed = feedparser.parse(response.content)
+            except Exception as exc:
+                # A timeout, DNS failure, or dead feed must not hang or
+                # abort the whole fetch - one bad feed is skipped, not fatal.
+                logger.warning(
+                    "News feed fetch failed for %s (%s), skipping",
+                    feed_url,
+                    type(exc).__name__,
+                )
+                continue
+
+            if parsed.bozo and not parsed.entries:
+                continue
+            for entry in parsed.entries[:20]:
+                title = entry.get("title", "")
+                summary = entry.get("summary", "")
+                text = f"{title} {summary}".lower()
+                for interest in interests:
+                    if interest.lower() in text:
+                        matched.append({"title": title, "summary": summary, "interest": interest})
+                        break
 
         if not matched:
             return MockNewsSource().fetch(interests)

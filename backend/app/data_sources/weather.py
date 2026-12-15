@@ -66,5 +66,11 @@ class LiveWeatherSource:
                 "source": "live",
             }
         except Exception as exc:
-            logger.warning("Live weather fetch failed (%s), falling back to mock", exc)
+            # Log only the exception type, never str(exc): httpx's
+            # HTTPStatusError message includes the full request URL, which
+            # carries the API key as a query parameter.
+            logger.warning(
+                "Live weather fetch failed (%s), falling back to mock",
+                type(exc).__name__,
+            )
             return _mock_result(city, lat, lon)
