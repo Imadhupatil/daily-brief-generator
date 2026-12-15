@@ -145,11 +145,16 @@ npm run dev
 
 Opens at `http://localhost:5173`, with `/api/*` proxied to the backend on
 port 8000 (so run the backend first). Flow: a one-time name "login"
-screen (stored in `localStorage`, no backend account) → a form that
-requests the browser's Geolocation permission and falls back to a manual
-city field only if it's denied/unavailable → the streamed ranking panel
-and brief → a Q&A box. Calendar events are never asked for: the backend
-generates a small randomized set per request.
+screen (`LoginScreen.tsx`, stored in `localStorage`, no backend account) →
+a compact settings bar (city - defaulting to Pune, interests, tone; a 📍
+button requests Geolocation only on click, falling back to the manual
+city field if denied/unavailable) → a single chat thread: "Generate my
+brief" streams the brief in as an assistant bubble, then the same bottom
+composer switches to free-text Q&A for follow-ups. The ranking data
+(`priority_ranking`) still flows from the backend on every brief - it's
+just not rendered in this UI, kept available for inspection (e.g. the
+network tab) during a technical review. Calendar events are never asked
+for: the backend generates a small randomized set per request.
 
 ```powershell
 cd "D:\Entrata Usecase\frontend"
@@ -241,4 +246,21 @@ backend/
     config.py     Typed, fail-fast settings (pydantic-settings)
     main.py       FastAPI app, lifespan-built AppContext, router mounting
   tests/          pytest suite (mirrors the app/ layout)
+
+frontend/
+  src/
+    components/
+      LoginScreen.tsx   One-time name capture (localStorage, no backend account)
+      SettingsBar.tsx   Compact city/interests/tone bar + geolocation button
+      ChatThread.tsx    Renders the conversation as chat bubbles
+      ChatComposer.tsx  Bottom input, mode-aware: "Generate my brief" vs. Q&A
+    lib/
+      useBriefGeneration.ts  SSE-driven hook: posts /api/brief, streams the brief in
+      useAsk.ts              SSE-driven hook: posts /api/ask, streams the answer in
+      useGeolocation.ts      Wraps navigator.geolocation, on-demand via detect()
+      sse.ts                 Shared streamSSE() async generator over an SSE response
+      types.ts               Shared request/response/event shapes
+    App.tsx           Top-level layout; assembles the chat thread from brief + qa state
+    main.tsx          Vite/React entry point
+  (vitest + @testing-library/react for *.test.ts(x), colocated with the code they test)
 ```
