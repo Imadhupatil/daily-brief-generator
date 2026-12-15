@@ -1,8 +1,6 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from app.guards.scope_guard import is_on_topic
-from app.prompts.answer_question import QA_SYSTEM_PROMPT
 from app.prompts.compose_brief import COMPOSE_PROMPT
 from app.prompts.rank_priorities import RANK_PROMPT
 
@@ -72,50 +70,3 @@ def make_compose_brief_node(llm):
         return {"brief": response.content}
 
     return compose_brief
-
-
-def answer_question(
-    thread_id: str,
-    question: str,
-    graph,
-    tools: list,
-    qa_llm,
-    scope_llm,
-) -> str:
-    state = graph.get_state({"configurable": {"thread_id": thread_id}})
-    if not state.values:
-        return "I don't have a brief for this session yet - please generate one first."
-
-    if not is_on_topic(question, scope_llm):
-        return (
-            "I can only help with today's weather, news, and calendar brief - "
-            "that question is outside what I can answer here."
-        )
-
-    values = state.values
-    context = (
-        f"Fetched data: {values.get('fetched')}\n"
-        f"Ranking: {values.get('ranking')}\n"
-        f"Brief already generated: {values.get('brief')}"
-    )
-    messages = [
-        {"role": "system", "content": QA_SYSTEM_PROMPT},
-        {"role": "user", "content": f"{context}\n\nQuestion: {question}"},
-    ]
-
-    llm_with_tools = qa_llm.bind_tools(tools) if tools else qa_llm
-    response = llm_with_tools.invoke(messages)
-
-    tool_calls = getattr(response, "tool_calls", None)
-    if tool_calls:
-        tools_by_name = {t.name: t for t in tools}
-        messages.append(response)
-        for call in tool_calls:
-            tool = tools_by_name[call["name"]]
-            result = tool.invoke(call["args"])
-            messages.append(
-                {"role": "tool", "tool_call_id": call["id"], "content": str(result)}
-            )
-        response = qa_llm.invoke(messages)
-
-    return response.content

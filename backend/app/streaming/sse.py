@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from typing import AsyncIterator
@@ -29,7 +30,7 @@ async def stream_brief(graph, state: dict, config: dict, content_guard) -> Async
                     yield format_sse_event("token", {"text": text})
             elif ev["event"] == "on_chain_end" and node == "compose_brief":
                 brief_text = ev["data"]["output"].get("brief", accumulated) or accumulated
-                passed, safe_text = content_guard.check(brief_text)
+                passed, safe_text = await asyncio.to_thread(content_guard.check, brief_text)
                 final_brief = brief_text
                 if not passed:
                     yield format_sse_event("flagged", {"text": safe_text})
@@ -51,7 +52,7 @@ async def stream_answer(
     tools: list,
     content_guard,
 ) -> AsyncIterator[str]:
-    if not is_on_topic_fn(question, scope_llm):
+    if not await is_on_topic_fn(question, scope_llm):
         refusal = (
             "I can only help with today's weather, news, and calendar brief - "
             "that question is outside what I can answer here."
@@ -95,7 +96,7 @@ async def stream_answer(
             messages.append(merged)
             for call in merged.tool_calls:
                 tool = tools_by_name[call["name"]]
-                result = tool.invoke(call["args"])
+                result = await tool.ainvoke(call["args"])
                 messages.append(
                     {"role": "tool", "tool_call_id": call["id"], "content": str(result)}
                 )
@@ -105,7 +106,7 @@ async def stream_answer(
                     accumulated += chunk.content
                     yield format_sse_event("token", {"text": chunk.content})
 
-        passed, safe_text = content_guard.check(accumulated)
+        passed, safe_text = await asyncio.to_thread(content_guard.check, accumulated)
         final_answer = accumulated
         if not passed:
             yield format_sse_event("flagged", {"text": safe_text})

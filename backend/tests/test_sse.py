@@ -15,6 +15,14 @@ def test_format_sse_event_framing():
     assert out.endswith("\n\n")
 
 
+async def _always_on_topic(question, llm):
+    return True
+
+
+async def _always_off_topic(question, llm):
+    return False
+
+
 @pytest.mark.asyncio
 async def test_stream_answer_short_circuits_off_topic():
     from app.streaming.sse import stream_answer
@@ -24,7 +32,7 @@ async def test_stream_answer_short_circuits_off_topic():
         graph=None,
         thread_id="t1",
         question="write me a poem",
-        is_on_topic_fn=lambda q, llm: False,
+        is_on_topic_fn=_always_off_topic,
         scope_llm=None,
         qa_llm=None,
         tools=[],
@@ -108,7 +116,7 @@ async def test_stream_answer_emits_error_event_instead_of_crashing_on_llm_failur
         graph=FakeGraph(),
         thread_id="t1",
         question="what's the weather?",
-        is_on_topic_fn=lambda q, llm: True,
+        is_on_topic_fn=_always_on_topic,
         scope_llm=None,
         qa_llm=FakeLLM(),
         tools=[],
@@ -137,7 +145,7 @@ async def test_stream_answer_handles_unknown_thread_against_real_async_checkpoin
         graph=graph,
         thread_id="unknown-thread",
         question="what's the weather?",
-        is_on_topic_fn=lambda q, llm: True,
+        is_on_topic_fn=_always_on_topic,
         scope_llm=None,
         qa_llm=None,
         tools=[],

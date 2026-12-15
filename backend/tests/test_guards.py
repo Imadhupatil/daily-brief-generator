@@ -57,13 +57,19 @@ def test_content_guard_flags_pii():
 
 @pytest.mark.integration
 @pytest.mark.skipif(not _has_real_openai_key(), reason="requires a real OPENAI_API_KEY")
-def test_is_on_topic_true_for_weather_question():
+async def test_is_on_topic_true_for_weather_question():
     llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
-    assert is_on_topic("what's the weather tomorrow?", llm) is True
+    assert await is_on_topic("what's the weather tomorrow?", llm) is True
 
 
 @pytest.mark.integration
 @pytest.mark.skipif(not _has_real_openai_key(), reason="requires a real OPENAI_API_KEY")
-def test_is_on_topic_false_for_unrelated_request():
+async def test_is_on_topic_false_for_unrelated_request():
     llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
-    assert is_on_topic("write me a poem about cats", llm) is False
+    assert await is_on_topic("write me a poem about cats", llm) is False
+
+
+def test_is_on_topic_is_async_so_it_never_blocks_the_event_loop():
+    import asyncio
+
+    assert asyncio.iscoroutinefunction(is_on_topic)
