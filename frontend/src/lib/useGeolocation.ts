@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useState } from 'react'
 
-export type GeolocationStatus = 'detecting' | 'granted' | 'denied'
+export type GeolocationStatus = 'idle' | 'detecting' | 'granted' | 'denied'
 export type GeolocationDenyReason = 'permission' | 'unavailable' | 'timeout' | 'unsupported'
 
 export interface GeolocationResult {
   status: GeolocationStatus
   coords: { lat: number; lon: number } | null
   denyReason: GeolocationDenyReason | null
+  detect: () => void
 }
 
 function toDenyReason(code: number): GeolocationDenyReason {
@@ -16,25 +17,18 @@ function toDenyReason(code: number): GeolocationDenyReason {
 }
 
 /**
- * Requests the browser's Geolocation permission once, on mount. Falls
- * back to 'denied' (so the caller can show a manual city input instead)
- * whenever permission is refused or the API isn't available at all.
- * denyReason differentiates WHY, since "permission" (fixable in browser
- * or OS settings) and "unavailable"/"timeout" (a device/network issue)
- * call for different guidance to the person testing it.
+ * Requests the browser's Geolocation permission only when detect() is
+ * called (e.g. from a "Use my current location" button) rather than on
+ * every mount - a default location means the permission prompt no longer
+ * fires on its own each time the page loads.
  */
 export function useGeolocation(): GeolocationResult {
-  const [status, setStatus] = useState<GeolocationStatus>('detecting')
+  const [status, setStatus] = useState<GeolocationStatus>('idle')
   const [coords, setCoords] = useState<{ lat: number; lon: number } | null>(null)
   const [denyReason, setDenyReason] = useState<GeolocationDenyReason | null>(null)
-  // Guards against React StrictMode's double effect-invoke firing two
-  // concurrent getCurrentPosition calls (and, in effect, two permission
-  // prompts racing each other) in development.
-  const requested = useRef(false)
 
-  useEffect(() => {
-    if (requested.current) return
-    requested.current = true
+  const detect = useCallback(() => {
+    setStatus('detecting')
 
     if (!('geolocation' in navigator)) {
       setDenyReason('unsupported')
@@ -59,5 +53,5 @@ export function useGeolocation(): GeolocationResult {
     )
   }, [])
 
-  return { status, coords, denyReason }
+  return { status, coords, denyReason, detect }
 }

@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useGeolocation } from './useGeolocation'
 
@@ -18,9 +18,16 @@ function mockGeolocation(errorCode: number) {
 describe('useGeolocation', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('does not request permission until detect() is called', () => {
+    mockGeolocation(1)
+    const { result } = renderHook(() => useGeolocation())
+    expect(result.current.status).toBe('idle')
+  })
+
   it('reports a permission-specific reason when the user denies access', async () => {
     mockGeolocation(1) // PERMISSION_DENIED
     const { result } = renderHook(() => useGeolocation())
+    act(() => result.current.detect())
     await waitFor(() => expect(result.current.status).toBe('denied'))
     expect(result.current.denyReason).toBe('permission')
   })
@@ -28,6 +35,7 @@ describe('useGeolocation', () => {
   it('reports an unavailable-specific reason when the OS/device has no location provider', async () => {
     mockGeolocation(2) // POSITION_UNAVAILABLE
     const { result } = renderHook(() => useGeolocation())
+    act(() => result.current.detect())
     await waitFor(() => expect(result.current.status).toBe('denied'))
     expect(result.current.denyReason).toBe('unavailable')
   })
@@ -35,6 +43,7 @@ describe('useGeolocation', () => {
   it('reports a timeout-specific reason when the request times out', async () => {
     mockGeolocation(3) // TIMEOUT
     const { result } = renderHook(() => useGeolocation())
+    act(() => result.current.detect())
     await waitFor(() => expect(result.current.status).toBe('denied'))
     expect(result.current.denyReason).toBe('timeout')
   })

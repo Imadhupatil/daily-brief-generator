@@ -4,6 +4,7 @@ import type { DonePayload, QAExchange } from './types'
 
 export function useAsk(threadId: string | null) {
   const [exchanges, setExchanges] = useState<QAExchange[]>([])
+  const [streamingAnswer, setStreamingAnswer] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -12,14 +13,17 @@ export function useAsk(threadId: string | null) {
       if (!threadId) return
       setPending(true)
       setError(null)
+      setStreamingAnswer('')
       let answer = ''
 
       try {
         for await (const message of streamSSE('/api/ask', { thread_id: threadId, question })) {
           if (message.event === 'token') {
             answer += (message.data as { text: string }).text
+            setStreamingAnswer(answer)
           } else if (message.event === 'flagged') {
             answer = (message.data as { text: string }).text
+            setStreamingAnswer(answer)
           } else if (message.event === 'done') {
             const data = message.data as DonePayload
             if (data.answer) answer = data.answer
@@ -31,11 +35,12 @@ export function useAsk(threadId: string | null) {
       } catch {
         setError('Could not reach the server. Is the backend running?')
       } finally {
+        setStreamingAnswer('')
         setPending(false)
       }
     },
     [threadId],
   )
 
-  return { exchanges, pending, error, ask }
+  return { exchanges, streamingAnswer, pending, error, ask }
 }

@@ -125,11 +125,13 @@ to serve many concurrent users with distinct preferences needs:
   fetch doesn't need to be.
 - **Move user preferences out of the request.** Right now `location`,
   `interests`, `tone`, and `user_name` are supplied on every `/api/brief`
-  call (a deliberate non-goal for this MVP — no account system). A real
+  call (a deliberate non-goal for this MVP — no account system). The
+  frontend currently also hardcodes a single default city (`Pune` in
+  `BriefForm.tsx`) rather than asking for one on every visit. A real
   multi-user deployment adds a small preferences table (Postgres) keyed by
-  a real user id, so the frontend only sends a user id and the backend
-  resolves the rest, with location/interests editable without resending
-  them every time.
+  a real user id — default location included — so the frontend only sends
+  a user id and the backend resolves the rest, with location/interests
+  editable without resending them every time.
 - **Swap the checkpointer, not the graph.** The graph is checkpointed via
   LangGraph's SQLite checkpointer (`AsyncSqliteSaver`) for this MVP.
   `backend/app/graph/checkpointer.py` is the single place that
@@ -148,6 +150,15 @@ to serve many concurrent users with distinct preferences needs:
   dashboards (already wired for tracing), and consider a cheaper model
   for the scope-classification call (`is_on_topic`) and the ranking stage,
   reserving the more capable model for the user-facing prose.
+- **Voice-to-voice.** Not built for this MVP (not part of the original
+  scope, and it's a real net-new feature — speech-to-text input plus
+  text-to-speech playback — with browser-compatibility and reliability
+  risk of its own). The architecture doesn't block it: `/api/ask` already
+  streams plain text token-by-token, so a voice front-end would add
+  browser `SpeechRecognition` for input and pipe the streamed answer
+  through a TTS engine (browser `speechSynthesis` for a free/offline
+  option, or a hosted TTS API for better voices) without changing the
+  backend at all.
 
 ## Project layout
 
