@@ -87,6 +87,28 @@ def test_live_news_source_fetches_with_timeout_and_skips_a_hanging_feed(monkeypa
     assert any("AI model" in a["title"] for a in result["articles"])
 
 
+def test_live_news_source_fetches_feeds_concurrently_not_sequentially(monkeypatch):
+    import time
+
+    good_rss = b"""<?xml version="1.0"?>
+    <rss><channel>
+      <item><title>New AI model released</title><description>AI breakthrough story</description></item>
+    </channel></rss>"""
+
+    def fake_get(url, timeout=None):
+        time.sleep(0.3)
+        return httpx.Response(200, content=good_rss, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+
+    start = time.monotonic()
+    LiveNewsSource().fetch(interests=["ai"])
+    elapsed = time.monotonic() - start
+
+    # 3 feeds at 0.3s each: ~0.9s+ if sequential, ~0.3-0.5s if concurrent.
+    assert elapsed < 0.7, f"feeds were fetched sequentially (took {elapsed:.2f}s)"
+
+
 def test_default_feeds_do_not_include_dead_reuters_feed():
     assert not any("reuters" in feed for feed in DEFAULT_FEEDS)
 

@@ -1,7 +1,8 @@
 import html
 import logging
 import re
-from typing import List
+from concurrent.futures import ThreadPoolExecutor
+from typing import List, Optional
 
 import feedparser
 import httpx
@@ -41,27 +42,38 @@ class MockNewsSource:
         return {"articles": articles, "source": "mock"}
 
 
+def _fetch_feed(feed_url: str) -> Optional[list]:
+    try:
+        response = httpx.get(feed_url, timeout=FEED_FETCH_TIMEOUT_SECONDS)
+        response.raise_for_status()
+        parsed = feedparser.parse(response.content)
+    except Exception as exc:
+        # A timeout, DNS failure, or dead feed must not hang or abort the
+        # whole fetch - one bad feed is skipped, not fatal.
+        logger.warning(
+            "News feed fetch failed for %s (%s), skipping",
+            feed_url,
+            type(exc).__name__,
+        )
+        return None
+
+    if parsed.bozo and not parsed.entries:
+        return None
+    return parsed.entries[:20]
+
+
 class LiveNewsSource:
     def fetch(self, interests: List[str]) -> dict:
-        matched = []
-        for feed_url in DEFAULT_FEEDS:
-            try:
-                response = httpx.get(feed_url, timeout=FEED_FETCH_TIMEOUT_SECONDS)
-                response.raise_for_status()
-                parsed = feedparser.parse(response.content)
-            except Exception as exc:
-                # A timeout, DNS failure, or dead feed must not hang or
-                # abort the whole fetch - one bad feed is skipped, not fatal.
-                logger.warning(
-                    "News feed fetch failed for %s (%s), skipping",
-                    feed_url,
-                    type(exc).__name__,
-                )
-                continue
+        # Feeds are independent of each other, so fetch them concurrently
+        # rather than paying each feed's network latency one after another.
+        with ThreadPoolExecutor(max_workers=len(DEFAULT_FEEDS)) as pool:
+            all_entries = pool.map(_fetch_feed, DEFAULT_FEEDS)
 
-            if parsed.bozo and not parsed.entries:
+        matched = []
+        for entries in all_entries:
+            if not entries:
                 continue
-            for entry in parsed.entries[:20]:
+            for entry in entries:
                 title = _strip_html(entry.get("title", ""))
                 summary = _strip_html(entry.get("summary", ""))
                 text = f"{title} {summary}".lower()
