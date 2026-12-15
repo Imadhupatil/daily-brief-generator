@@ -5,9 +5,6 @@ calendar context, reasons about priority order in a visible, structured
 step, and composes a personalized daily brief — streamed live, token by
 token, with follow-up Q&A over the same session.
 
-Full design rationale and decisions: [docs/superpowers/specs/2026-12-14-daily-brief-generator-design.md](docs/superpowers/specs/2026-12-14-daily-brief-generator-design.md).
-Implementation plan: [docs/superpowers/plans/2026-12-15-daily-brief-backend.md](docs/superpowers/plans/2026-12-15-daily-brief-backend.md).
-
 ## Architecture
 
 ```

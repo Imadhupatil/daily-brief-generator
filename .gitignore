@@ -8,3 +8,6 @@ __pycache__/
 *.sqlite-wal
 *.db
 .superpowers/
+.claude/
+*.ipynb
+docs/superpowers/
