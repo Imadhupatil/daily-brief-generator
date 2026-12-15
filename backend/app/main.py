@@ -4,7 +4,6 @@ from pathlib import Path
 from typing import List
 
 from fastapi import FastAPI
-from langchain_openai import ChatOpenAI
 
 from app.api.routes_ask import router as ask_router
 from app.api.routes_brief import router as brief_router
@@ -12,6 +11,7 @@ from app.config import get_settings
 from app.graph.build_graph import build_graph
 from app.graph.checkpointer import make_checkpointer
 from app.guards.content_guard import GuardrailsContentGuard
+from app.llm import make_llm
 from app.logging_config import configure_logging
 from app.tools.fetch_tools import build_fetch_tools
 
@@ -37,14 +37,16 @@ async def lifespan(app: FastAPI):
     # binds to the current loop at construction, which module-level/import-time
     # code cannot provide.
     checkpointer = make_checkpointer(CHECKPOINT_DB_PATH)
+    app.state.checkpointer = checkpointer
     app.state.context = AppContext(
         graph=build_graph(settings, checkpointer),
         tools=build_fetch_tools(settings),
-        qa_llm=ChatOpenAI(model=settings.llm_model),
-        scope_llm=ChatOpenAI(model=settings.llm_model),
+        qa_llm=make_llm(settings),
+        scope_llm=make_llm(settings),
         content_guard=GuardrailsContentGuard(),
     )
     yield
+    await checkpointer.conn.close()
 
 
 app = FastAPI(title="Daily Brief Generator", lifespan=lifespan)

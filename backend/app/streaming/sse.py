@@ -48,7 +48,7 @@ async def stream_answer(
         yield format_sse_event("done", {"thread_id": thread_id, "answer": refusal})
         return
 
-    state = graph.get_state({"configurable": {"thread_id": thread_id}})
+    state = await graph.aget_state({"configurable": {"thread_id": thread_id}})
     if not state.values:
         answer = "I don't have a brief for this session yet - please generate one first."
         yield format_sse_event("done", {"thread_id": thread_id, "answer": answer})

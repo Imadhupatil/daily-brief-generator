@@ -1,5 +1,10 @@
-import pytest
+import tempfile
 
+import pytest
+from langgraph.graph import END, START, StateGraph
+
+from app.graph.checkpointer import make_checkpointer
+from app.graph.state import BriefState
 from app.streaming.sse import format_sse_event
 
 
@@ -59,3 +64,33 @@ async def test_stream_brief_emits_flagged_event_on_pii_guard_failure():
         events.append(chunk)
     assert any("event: flagged" in e for e in events)
     assert any("content guard flagged" in e for e in events)
+
+
+@pytest.mark.asyncio
+async def test_stream_answer_handles_unknown_thread_against_real_async_checkpointer():
+    from app.streaming.sse import stream_answer
+
+    def node(state):
+        return {"brief": "hi"}
+
+    graph_builder = StateGraph(BriefState)
+    graph_builder.add_node("n", node)
+    graph_builder.add_edge(START, "n")
+    graph_builder.add_edge("n", END)
+    checkpointer = make_checkpointer(tempfile.mktemp(suffix=".sqlite"))
+    graph = graph_builder.compile(checkpointer=checkpointer)
+
+    events = []
+    async for chunk in stream_answer(
+        graph=graph,
+        thread_id="unknown-thread",
+        question="what's the weather?",
+        is_on_topic_fn=lambda q, llm: True,
+        scope_llm=None,
+        qa_llm=None,
+        tools=[],
+        content_guard=None,
+    ):
+        events.append(chunk)
+    await checkpointer.conn.close()
+    assert any("don't have a brief" in e for e in events)

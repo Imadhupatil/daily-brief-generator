@@ -24,5 +24,9 @@ def test_brief_endpoint_streams_sse():
                 "tone": "casual",
             },
         )
+        checkpointer = app.state.checkpointer
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/event-stream")
+    # Lifespan shutdown (TestClient's __exit__) must close the aiosqlite
+    # connection rather than leaking it.
+    assert checkpointer.conn._connection is None

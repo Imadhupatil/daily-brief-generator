@@ -9,3 +9,4 @@ async def test_build_graph_compiles_with_expected_nodes(monkeypatch, tmp_path):
     checkpointer = make_checkpointer(str(tmp_path / "test.sqlite"))
     graph = build_graph(settings, checkpointer)
     assert set(graph.nodes.keys()) >= {"fetch_data", "rank_priorities", "compose_brief"}
+    await checkpointer.conn.close()

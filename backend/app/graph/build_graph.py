@@ -1,4 +1,3 @@
-from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, StateGraph
 
 from app.config import Settings
@@ -9,12 +8,13 @@ from app.graph.nodes import (
 )
 from app.graph.state import BriefState
 from app.guards.ranking_guard import GuardrailsRankingGuard
+from app.llm import make_llm
 from app.tools.fetch_tools import build_fetch_tools
 
 
 def build_graph(settings: Settings, checkpointer):
     tools = build_fetch_tools(settings)
-    llm = ChatOpenAI(model=settings.llm_model)
+    llm = make_llm(settings)
     schema_guard = GuardrailsRankingGuard(llm=llm)
 
     graph = StateGraph(BriefState)
