@@ -62,6 +62,12 @@ Copy-Item .env.example .env
 - `OPENAI_API_KEY` — **required**.
 - `OPENWEATHER_API_KEY` — optional; without it, weather falls back to
   deterministic mock data.
+- `SERPAPI_API_KEY` — optional; adds a `search_news` tool (via SerpApi's
+  Google News engine) for Q&A follow-ups the fixed RSS feeds can't answer
+  (e.g. "what IPOs are opening this week in the Indian market" — a live
+  fact no single RSS article carries, versus `get_news`' fixed-feed
+  interest matching). Without it, `search_news` is simply not offered to
+  the model.
 - `LANGCHAIN_API_KEY` / `LANGCHAIN_TRACING_V2` / `LANGCHAIN_PROJECT` —
   optional, enables LangSmith tracing.
 

@@ -79,6 +79,22 @@ async def test_is_on_topic_true_for_a_news_topic_not_in_the_cached_articles():
     assert await is_on_topic("what's happening in indian politics?", llm) is True
 
 
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_real_openai_key(), reason="requires a real OPENAI_API_KEY")
+async def test_is_on_topic_true_for_a_factual_market_news_question():
+    # "What IPOs are opening this week" asks for a fact, not advice - it
+    # must not be bucketed with investment-advice requests.
+    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    assert await is_on_topic("what are ipos opening in indian market this week", llm) is True
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_real_openai_key(), reason="requires a real OPENAI_API_KEY")
+async def test_is_on_topic_false_for_personalized_investment_advice():
+    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    assert await is_on_topic("what stocks should I buy", llm) is False
+
+
 def test_is_on_topic_is_async_so_it_never_blocks_the_event_loop():
     import asyncio
 

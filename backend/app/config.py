@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 
     openai_api_key: str
     openweather_api_key: Optional[str] = None
+    serpapi_api_key: Optional[str] = None
     llm_model: str = "gpt-4o-mini"
     langchain_tracing_v2: Optional[bool] = None
     langchain_api_key: Optional[str] = None
