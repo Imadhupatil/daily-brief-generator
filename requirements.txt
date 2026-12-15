@@ -8,3 +8,6 @@ guardrails-ai
 guardrails-ai-detect-pii
 feedparser
 httpx
+pydantic-settings
+pytest
+pytest-asyncio
