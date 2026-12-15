@@ -133,7 +133,7 @@ to serve many concurrent users with distinct preferences needs:
   `interests`, `tone`, and `user_name` are supplied on every `/api/brief`
   call (a deliberate non-goal for this MVP — no account system). The
   frontend currently also hardcodes a single default city (`Pune` in
-  `BriefForm.tsx`) rather than asking for one on every visit. A real
+  `SettingsBar.tsx`) rather than asking for one on every visit. A real
   multi-user deployment adds a small preferences table (Postgres) keyed by
   a real user id — default location included — so the frontend only sends
   a user id and the backend resolves the rest, with location/interests
@@ -165,6 +165,26 @@ to serve many concurrent users with distinct preferences needs:
   through a TTS engine (browser `speechSynthesis` for a free/offline
   option, or a hosted TTS API for better voices) without changing the
   backend at all.
+- **Revisiting past briefs/conversations.** The LangGraph SQLite
+  checkpointer already persists each thread's full state (brief, fetched
+  data, Q&A history) indefinitely, keyed by `thread_id` — that part needs
+  no new storage. What's missing is *discovery*: the frontend only ever
+  holds the current `thread_id` in memory (lost on refresh), and there's
+  no concept of "this user's threads" since there's no account system.
+  The scaling path is additive, not a rework: tie `thread_id`s to the
+  one-time login name (a small `{user_name, thread_id, date}` table, or
+  even just a client-side list in `localStorage` for this MVP's no-auth
+  model), and add a `GET /api/threads` endpoint to list them — resuming
+  one is already just passing its `thread_id` into the existing `/api/ask`
+  flow, unchanged.
+- **Editing the calendar through chat.** Today, asking the assistant to
+  add/move a meeting (e.g. "add a call at 6") is correctly out of scope —
+  calendar events are simulated, randomized per `/api/brief` call, and
+  there's no persistence or write path for them (see the Calendar section
+  above). A real build would back calendar events with actual storage (or
+  a real calendar integration) and give the Q&A agent a `create_event`/
+  `update_event` tool, scoped so it only ever modifies *this user's*
+  simulated calendar, never a real one, without further permission.
 
 ## Project layout
 
