@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f6f7fb;
+  --surface: #ffffff;
+  --surface-muted: #f1f2f8;
+  --border: #e3e5ef;
+  --text: #1c1e29;
+  --text-muted: #6b7080;
+  --accent: #5b5bf0;
+  --accent-hover: #4a4adf;
+  --accent-soft: #edecfe;
+  --danger: #d6455a;
+  --danger-soft: #fbeaed;
+  --shadow: 0 1px 2px rgba(20, 20, 40, 0.04), 0 8px 24px rgba(20, 20, 40, 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1016;
+    --surface: #171821;
+    --surface-muted: #1d1f2b;
+    --border: #2a2c3a;
+    --text: #e9eaf2;
+    --text-muted: #9397a8;
+    --accent: #8282f8;
+    --accent-hover: #9a9afa;
+    --accent-soft: #23243a;
+    --danger: #e4687b;
+    --danger-soft: #2c1b22;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 -apple-system, "Segoe UI", system-ui, Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  min-height: 100svh;
+}
+
+@layer components {
+  .field {
+    width: 100%;
+    border-radius: 0.625rem;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9rem;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+  .field:focus {
+    border-color: var(--accent);
+  }
+}
