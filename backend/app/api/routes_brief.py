@@ -19,7 +19,6 @@ async def post_brief(request: BriefRequest, req: Request) -> StreamingResponse:
         "timezone": request.timezone,
         "interests": request.interests,
         "tone": request.tone,
-        "calendar_events": request.calendar_events,
         "fetched": None,
         "ranking": None,
         "brief": None,

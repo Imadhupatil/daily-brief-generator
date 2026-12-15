@@ -1,6 +1,7 @@
 from langgraph.graph import END, START, StateGraph
 
 from app.config import Settings
+from app.data_sources.calendar import MockCalendarSource
 from app.graph.nodes import (
     make_compose_brief_node,
     make_fetch_data_node,
@@ -16,9 +17,10 @@ def build_graph(settings: Settings, checkpointer):
     tools = build_fetch_tools(settings)
     llm = make_llm(settings)
     schema_guard = GuardrailsRankingGuard(llm=llm)
+    calendar_source = MockCalendarSource()
 
     graph = StateGraph(BriefState)
-    graph.add_node("fetch_data", make_fetch_data_node(tools, llm))
+    graph.add_node("fetch_data", make_fetch_data_node(tools, llm, calendar_source))
     graph.add_node("rank_priorities", make_rank_priorities_node(schema_guard))
     graph.add_node("compose_brief", make_compose_brief_node(llm))
 

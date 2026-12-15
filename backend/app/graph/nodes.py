@@ -17,14 +17,17 @@ def _compute_greeting(timezone):
     return "Good evening"
 
 
-def make_fetch_data_node(tools, llm):
+def make_fetch_data_node(tools, llm, calendar_source):
     llm_with_tools = llm.bind_tools(tools)
     tools_by_name = {t.name: t for t in tools}
 
     def fetch_data(state: dict) -> dict:
         location = state.get("location", {})
         interests = state.get("interests", [])
-        calendar_events = state.get("calendar_events") or []
+        # Calendar events are simulated server-side, never taken from the
+        # client - there is no real calendar integration (see spec
+        # non-goals), so anything the client sent under this key is ignored.
+        calendar_events = calendar_source.fetch()["events"]
         prompt = (
             f"Fetch today's weather for location {location} and news for interests "
             f"{interests}. Call both get_weather and get_news."

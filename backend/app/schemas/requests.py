@@ -9,7 +9,6 @@ class BriefRequest(BaseModel):
     timezone: Optional[str] = None
     interests: List[str]
     tone: str = "professional"
-    calendar_events: Optional[List[dict]] = None
 
     @field_validator("location")
     @classmethod

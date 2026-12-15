@@ -2,6 +2,7 @@ import httpx
 
 from app.data_sources.weather import LiveWeatherSource, MockWeatherSource
 from app.data_sources.news import DEFAULT_FEEDS, LiveNewsSource, MockNewsSource
+from app.data_sources.calendar import EVENT_TEMPLATES, MockCalendarSource
 from app.data_sources.factory import make_weather_source
 from app.config import Settings
 
@@ -10,6 +11,24 @@ def test_mock_weather_source_returns_valid_shape():
     result = MockWeatherSource().fetch(city="New York")
     assert result["source"] == "mock"
     assert "summary" in result and "New York" in result["summary"]
+
+
+def test_mock_calendar_source_returns_one_to_three_events_with_titles_and_times():
+    result = MockCalendarSource().fetch()
+    events = result["events"]
+    assert 1 <= len(events) <= 3
+    titles = {t["title"] for t in EVENT_TEMPLATES}
+    for event in events:
+        assert event["title"] in titles
+        assert "time" in event and event["time"]
+
+
+def test_mock_calendar_source_varies_across_calls():
+    results = {
+        tuple((e["title"], e["time"]) for e in MockCalendarSource().fetch()["events"])
+        for _ in range(30)
+    }
+    assert len(results) > 1
 
 
 def test_factory_picks_mock_without_key(monkeypatch):
