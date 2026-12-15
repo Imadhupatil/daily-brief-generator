@@ -1,0 +1,61 @@
+import pytest
+
+from app.streaming.sse import format_sse_event
+
+
+def test_format_sse_event_framing():
+    out = format_sse_event("token", {"text": "hello"})
+    assert out.startswith("event: token\n")
+    assert '"text": "hello"' in out
+    assert out.endswith("\n\n")
+
+
+@pytest.mark.asyncio
+async def test_stream_answer_short_circuits_off_topic():
+    from app.streaming.sse import stream_answer
+
+    events = []
+    async for chunk in stream_answer(
+        graph=None,
+        thread_id="t1",
+        question="write me a poem",
+        is_on_topic_fn=lambda q, llm: False,
+        scope_llm=None,
+        qa_llm=None,
+        tools=[],
+        content_guard=None,
+    ):
+        events.append(chunk)
+    assert not any('"event": "token"' in e or "event: token" in e for e in events)
+    assert any("event: done" in e for e in events)
+
+
+@pytest.mark.asyncio
+async def test_stream_brief_emits_flagged_event_on_pii_guard_failure():
+    from app.streaming.sse import stream_brief
+    from langchain_core.messages import AIMessageChunk
+
+    class FakeContentGuard:
+        def check(self, text):
+            return (False, "[Brief withheld: content guard flagged this output.]")
+
+    class FakeGraph:
+        async def astream_events(self, state, config, version="v2"):
+            yield {
+                "event": "on_chat_model_stream",
+                "metadata": {"langgraph_node": "compose_brief"},
+                "data": {"chunk": AIMessageChunk(content="full brief text")},
+            }
+            yield {
+                "event": "on_chain_end",
+                "metadata": {"langgraph_node": "compose_brief"},
+                "data": {"output": {"brief": "full brief text"}},
+            }
+
+    events = []
+    async for chunk in stream_brief(
+        graph=FakeGraph(), state={}, config={}, content_guard=FakeContentGuard()
+    ):
+        events.append(chunk)
+    assert any("event: flagged" in e for e in events)
+    assert any("content guard flagged" in e for e in events)
