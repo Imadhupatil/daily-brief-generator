@@ -1,7 +1,14 @@
 import json
+import logging
 from typing import AsyncIterator
 
 from app.prompts.answer_question import QA_SYSTEM_PROMPT
+
+logger = logging.getLogger(__name__)
+
+GENERIC_ERROR_MESSAGE = (
+    "Something went wrong generating this response. Please try again."
+)
 
 
 def format_sse_event(event: str, data: dict) -> str:
@@ -10,24 +17,28 @@ def format_sse_event(event: str, data: dict) -> str:
 
 async def stream_brief(graph, state: dict, config: dict, content_guard) -> AsyncIterator[str]:
     accumulated = ""
-    async for ev in graph.astream_events(state, config, version="v2"):
-        node = ev.get("metadata", {}).get("langgraph_node")
-        if ev["event"] == "on_chain_end" and node == "rank_priorities":
-            yield format_sse_event("ranking", ev["data"]["output"])
-        elif ev["event"] == "on_chat_model_stream" and node == "compose_brief":
-            text = ev["data"]["chunk"].content
-            if text:
-                accumulated += text
-                yield format_sse_event("token", {"text": text})
-        elif ev["event"] == "on_chain_end" and node == "compose_brief":
-            brief_text = ev["data"]["output"].get("brief", accumulated) or accumulated
-            passed, safe_text = content_guard.check(brief_text)
-            final_brief = brief_text
-            if not passed:
-                yield format_sse_event("flagged", {"text": safe_text})
-                final_brief = safe_text
-            thread_id = config.get("configurable", {}).get("thread_id")
-            yield format_sse_event("done", {"thread_id": thread_id, "brief": final_brief})
+    try:
+        async for ev in graph.astream_events(state, config, version="v2"):
+            node = ev.get("metadata", {}).get("langgraph_node")
+            if ev["event"] == "on_chain_end" and node == "rank_priorities":
+                yield format_sse_event("ranking", ev["data"]["output"])
+            elif ev["event"] == "on_chat_model_stream" and node == "compose_brief":
+                text = ev["data"]["chunk"].content
+                if text:
+                    accumulated += text
+                    yield format_sse_event("token", {"text": text})
+            elif ev["event"] == "on_chain_end" and node == "compose_brief":
+                brief_text = ev["data"]["output"].get("brief", accumulated) or accumulated
+                passed, safe_text = content_guard.check(brief_text)
+                final_brief = brief_text
+                if not passed:
+                    yield format_sse_event("flagged", {"text": safe_text})
+                    final_brief = safe_text
+                thread_id = config.get("configurable", {}).get("thread_id")
+                yield format_sse_event("done", {"thread_id": thread_id, "brief": final_brief})
+    except Exception:
+        logger.exception("stream_brief failed")
+        yield format_sse_event("error", {"text": GENERIC_ERROR_MESSAGE})
 
 
 async def stream_answer(
@@ -65,38 +76,42 @@ async def stream_answer(
         {"role": "user", "content": f"{context}\n\nQuestion: {question}"},
     ]
 
-    llm_with_tools = qa_llm.bind_tools(tools) if tools else qa_llm
-    accumulated = ""
-    tool_call_chunks = []
-    async for chunk in llm_with_tools.astream(messages):
-        if chunk.content:
-            accumulated += chunk.content
-            yield format_sse_event("token", {"text": chunk.content})
-        if getattr(chunk, "tool_call_chunks", None):
-            tool_call_chunks.append(chunk)
-
-    if tool_call_chunks:
-        merged = tool_call_chunks[0]
-        for extra in tool_call_chunks[1:]:
-            merged = merged + extra
-        tools_by_name = {t.name: t for t in tools}
-        messages.append(merged)
-        for call in merged.tool_calls:
-            tool = tools_by_name[call["name"]]
-            result = tool.invoke(call["args"])
-            messages.append(
-                {"role": "tool", "tool_call_id": call["id"], "content": str(result)}
-            )
+    try:
+        llm_with_tools = qa_llm.bind_tools(tools) if tools else qa_llm
         accumulated = ""
-        async for chunk in qa_llm.astream(messages):
+        tool_call_chunks = []
+        async for chunk in llm_with_tools.astream(messages):
             if chunk.content:
                 accumulated += chunk.content
                 yield format_sse_event("token", {"text": chunk.content})
+            if getattr(chunk, "tool_call_chunks", None):
+                tool_call_chunks.append(chunk)
 
-    passed, safe_text = content_guard.check(accumulated)
-    final_answer = accumulated
-    if not passed:
-        yield format_sse_event("flagged", {"text": safe_text})
-        final_answer = safe_text
+        if tool_call_chunks:
+            merged = tool_call_chunks[0]
+            for extra in tool_call_chunks[1:]:
+                merged = merged + extra
+            tools_by_name = {t.name: t for t in tools}
+            messages.append(merged)
+            for call in merged.tool_calls:
+                tool = tools_by_name[call["name"]]
+                result = tool.invoke(call["args"])
+                messages.append(
+                    {"role": "tool", "tool_call_id": call["id"], "content": str(result)}
+                )
+            accumulated = ""
+            async for chunk in qa_llm.astream(messages):
+                if chunk.content:
+                    accumulated += chunk.content
+                    yield format_sse_event("token", {"text": chunk.content})
 
-    yield format_sse_event("done", {"thread_id": thread_id, "answer": final_answer})
+        passed, safe_text = content_guard.check(accumulated)
+        final_answer = accumulated
+        if not passed:
+            yield format_sse_event("flagged", {"text": safe_text})
+            final_answer = safe_text
+
+        yield format_sse_event("done", {"thread_id": thread_id, "answer": final_answer})
+    except Exception:
+        logger.exception("stream_answer failed")
+        yield format_sse_event("error", {"text": GENERIC_ERROR_MESSAGE})

@@ -67,6 +67,58 @@ async def test_stream_brief_emits_flagged_event_on_pii_guard_failure():
 
 
 @pytest.mark.asyncio
+async def test_stream_brief_emits_error_event_instead_of_crashing_on_guard_failure():
+    from app.guards.exceptions import RankingValidationError
+    from app.streaming.sse import stream_brief
+
+    class FakeGraph:
+        async def astream_events(self, state, config, version="v2"):
+            raise RankingValidationError("rank_priorities: Guardrails validation failed")
+            yield  # pragma: no cover - makes this an async generator
+
+    events = []
+    async for chunk in stream_brief(
+        graph=FakeGraph(), state={}, config={}, content_guard=None
+    ):
+        events.append(chunk)
+    assert any("event: error" in e for e in events)
+
+
+@pytest.mark.asyncio
+async def test_stream_answer_emits_error_event_instead_of_crashing_on_llm_failure():
+    from app.streaming.sse import stream_answer
+
+    class FakeState:
+        values = {"fetched": {}, "ranking": {}, "brief": "hi"}
+
+    class FakeGraph:
+        async def aget_state(self, config):
+            return FakeState()
+
+    class FakeLLM:
+        def bind_tools(self, tools):
+            return self
+
+        async def astream(self, messages):
+            raise RuntimeError("boom")
+            yield  # pragma: no cover
+
+    events = []
+    async for chunk in stream_answer(
+        graph=FakeGraph(),
+        thread_id="t1",
+        question="what's the weather?",
+        is_on_topic_fn=lambda q, llm: True,
+        scope_llm=None,
+        qa_llm=FakeLLM(),
+        tools=[],
+        content_guard=None,
+    ):
+        events.append(chunk)
+    assert any("event: error" in e for e in events)
+
+
+@pytest.mark.asyncio
 async def test_stream_answer_handles_unknown_thread_against_real_async_checkpointer():
     from app.streaming.sse import stream_answer
 
