@@ -1,6 +1,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from app.llm import with_resilience
 from app.prompts.compose_brief import COMPOSE_PROMPT
 from app.prompts.rank_priorities import RANK_PROMPT
 
@@ -26,8 +27,10 @@ def _compute_date_time(timezone):
     return now.strftime("%A, %B %d, %Y"), now.strftime("%I:%M %p").lstrip("0")
 
 
-def make_fetch_data_node(tools, llm, calendar_source):
+def make_fetch_data_node(tools, llm, calendar_source, fallback_llm=None):
     llm_with_tools = llm.bind_tools(tools)
+    if fallback_llm is not None:
+        llm_with_tools = with_resilience(llm_with_tools, fallback_llm.bind_tools(tools))
     tools_by_name = {t.name: t for t in tools}
 
     def fetch_data(state: dict) -> dict:

@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     openweather_api_key: Optional[str] = None
     serpapi_api_key: Optional[str] = None
     llm_model: str = "gpt-4o-mini"
+    llm_fallback_model: str = "gpt-3.5-turbo"
+    graph_recursion_limit: int = 10
     langchain_tracing_v2: Optional[bool] = None
     langchain_api_key: Optional[str] = None
     langchain_project: Optional[str] = None

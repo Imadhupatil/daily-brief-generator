@@ -1,3 +1,5 @@
+from langchain_core.runnables import RunnableLambda
+
 from app.graph.nodes import (
     make_compose_brief_node,
     make_fetch_data_node,
@@ -26,6 +28,45 @@ def test_fetch_data_node_always_generates_calendar_events_server_side():
     result = node({"location": {}, "interests": [], "calendar_events": [{"title": "injected"}]})
 
     assert result["fetched"]["calendar_events"] == [{"title": "Team standup", "time": "09:00"}]
+
+
+def test_fetch_data_node_falls_back_to_the_second_llm_when_the_primary_fails():
+    # Proves fallback_llm is actually wired into the tool-calling path, not
+    # just accepted and ignored - the primary always raises, so the fetch
+    # only succeeds if the node really falls back to the second LLM.
+    class FakeToolCallResponse:
+        tool_calls = []
+
+    class RunnableLikeLLM:
+        """Wraps a plain function as a real Runnable (via RunnableLambda),
+        so bind_tools().with_retry().with_fallbacks() exercises the actual
+        LangChain resilience machinery, not a hand-rolled stand-in."""
+
+        def __init__(self, fn):
+            self._runnable = RunnableLambda(fn)
+
+        def bind_tools(self, tools):
+            return self._runnable
+
+    def _failing_primary(prompt):
+        raise RuntimeError("primary down")
+
+    def _working_fallback(prompt):
+        return FakeToolCallResponse()
+
+    class FakeCalendarSource:
+        def fetch(self):
+            return {"events": [], "source": "mock"}
+
+    node = make_fetch_data_node(
+        tools=[],
+        llm=RunnableLikeLLM(_failing_primary),
+        calendar_source=FakeCalendarSource(),
+        fallback_llm=RunnableLikeLLM(_working_fallback),
+    )
+    result = node({"location": {}, "interests": []})
+
+    assert result["fetched"]["weather"] == {}
 
 
 def test_rank_priorities_node_writes_ranking_key():

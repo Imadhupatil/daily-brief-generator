@@ -3,6 +3,7 @@ import json
 import logging
 from typing import AsyncIterator
 
+from app.llm import with_resilience
 from app.prompts.answer_question import QA_SYSTEM_PROMPT
 
 logger = logging.getLogger(__name__)
@@ -29,7 +30,15 @@ async def stream_brief(graph, state: dict, config: dict, content_guard) -> Async
                     accumulated += text
                     yield format_sse_event("token", {"text": text})
             elif ev["event"] == "on_chain_end" and node == "compose_brief":
-                brief_text = ev["data"]["output"].get("brief", accumulated) or accumulated
+                output = ev["data"]["output"]
+                if not isinstance(output, dict):
+                    # A sub-chain inside the node (e.g. with_resilience's
+                    # with_retry()/with_fallbacks() wrapping) also reports
+                    # on_chain_end under this same node's metadata; its
+                    # output is the raw LLM response, not the node's own
+                    # {"brief": ...} return value - skip it.
+                    continue
+                brief_text = output.get("brief", accumulated) or accumulated
                 passed, safe_text = await asyncio.to_thread(content_guard.check, brief_text)
                 final_brief = brief_text
                 if not passed:
@@ -51,6 +60,7 @@ async def stream_answer(
     qa_llm,
     tools: list,
     content_guard,
+    fallback_llm=None,
 ) -> AsyncIterator[str]:
     if not await is_on_topic_fn(question, scope_llm):
         refusal = (
@@ -79,6 +89,11 @@ async def stream_answer(
 
     try:
         llm_with_tools = qa_llm.bind_tools(tools) if tools else qa_llm
+        plain_llm = qa_llm
+        if fallback_llm is not None:
+            fallback_bound = fallback_llm.bind_tools(tools) if tools else fallback_llm
+            llm_with_tools = with_resilience(llm_with_tools, fallback_bound)
+            plain_llm = with_resilience(qa_llm, fallback_llm)
         accumulated = ""
         tool_call_chunks = []
         async for chunk in llm_with_tools.astream(messages):
@@ -101,7 +116,7 @@ async def stream_answer(
                     {"role": "tool", "tool_call_id": call["id"], "content": str(result)}
                 )
             accumulated = ""
-            async for chunk in qa_llm.astream(messages):
+            async for chunk in plain_llm.astream(messages):
                 if chunk.content:
                     accumulated += chunk.content
                     yield format_sse_event("token", {"text": chunk.content})

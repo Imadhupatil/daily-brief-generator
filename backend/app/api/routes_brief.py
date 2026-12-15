@@ -23,7 +23,10 @@ async def post_brief(request: BriefRequest, req: Request) -> StreamingResponse:
         "ranking": None,
         "brief": None,
     }
-    config = {"configurable": {"thread_id": thread_id}}
+    config = {
+        "configurable": {"thread_id": thread_id},
+        "recursion_limit": ctx.graph_recursion_limit,
+    }
     return StreamingResponse(
         stream_brief(ctx.graph, state, config, ctx.content_guard),
         media_type="text/event-stream",

@@ -26,6 +26,18 @@ def test_settings_defaults_llm_model(monkeypatch):
     assert s.openweather_api_key is None
 
 
+def test_settings_defaults_resilience_fields(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    s = Settings(_env_file=None)
+    # A model distinct from llm_model, so a primary-model outage/rate-limit
+    # has somewhere real to fall back to.
+    assert s.llm_fallback_model and s.llm_fallback_model != s.llm_model
+    # The brief graph is a short fixed pipeline (3 nodes, no cycles) - this
+    # bounds runaway execution defensively without being so tight it could
+    # ever reject a legitimate run.
+    assert s.graph_recursion_limit >= 3
+
+
 def test_settings_env_file_resolves_regardless_of_cwd(tmp_path, monkeypatch):
     # The repo's real .env lives at the repo root; this must be found via
     # Settings' own configured env_file even when the process cwd is

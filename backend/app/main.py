@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.graph.build_graph import build_graph
 from app.graph.checkpointer import make_checkpointer
 from app.guards.content_guard import GuardrailsContentGuard
-from app.llm import make_llm
+from app.llm import make_fallback_llm, make_llm, with_resilience
 from app.logging_config import configure_logging
 from app.tools.fetch_tools import build_fetch_tools
 
@@ -25,8 +25,10 @@ class AppContext:
     graph: object
     tools: List[object]
     qa_llm: object
+    fallback_llm: object
     scope_llm: object
     content_guard: object
+    graph_recursion_limit: int
 
 
 @asynccontextmanager
@@ -38,12 +40,16 @@ async def lifespan(app: FastAPI):
     # code cannot provide.
     checkpointer = make_checkpointer(CHECKPOINT_DB_PATH)
     app.state.checkpointer = checkpointer
+    fallback_llm = make_fallback_llm(settings)
     app.state.context = AppContext(
         graph=build_graph(settings, checkpointer),
         tools=build_fetch_tools(settings),
         qa_llm=make_llm(settings),
-        scope_llm=make_llm(settings),
+        fallback_llm=fallback_llm,
+        # scope_llm never calls bind_tools(), so it can be wrapped directly.
+        scope_llm=with_resilience(make_llm(settings), fallback_llm),
         content_guard=GuardrailsContentGuard(),
+        graph_recursion_limit=settings.graph_recursion_limit,
     )
     yield
     await checkpointer.conn.close()

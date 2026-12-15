@@ -21,6 +21,7 @@ async def post_ask(request: AskRequest, req: Request) -> StreamingResponse:
             ctx.qa_llm,
             ctx.tools,
             ctx.content_guard,
+            fallback_llm=ctx.fallback_llm,
         ),
         media_type="text/event-stream",
     )

@@ -96,6 +96,45 @@ Tests marked `integration` make real calls to OpenAI (and, for the PII
 guard, download/run a local Presidio model) and are skipped unless a real
 `OPENAI_API_KEY` is present; run them with `-m integration` instead.
 
+### LLM reliability
+
+Every LLM call in the pipeline (`rank_priorities`, `compose_brief`,
+`fetch_data`'s tool-calling, the Q&A path, and the scope classifier) is
+wrapped with `with_resilience()` (`backend/app/llm.py`): LangChain's
+`with_retry()` (3 attempts, exponential backoff with jitter) first, then
+`with_fallbacks()` to a second, independently-configured model
+(`LLM_FALLBACK_MODEL`, default `gpt-3.5-turbo`) if the primary keeps
+failing. `bind_tools()` is called *before* wrapping, since `with_retry()`/
+`with_fallbacks()` return a plain Runnable that no longer exposes it - see
+the comment on `with_resilience` for why the order matters.
+
+The brief graph (`fetch_data -> rank_priorities -> compose_brief`) also
+sets an explicit `recursion_limit` (`GRAPH_RECURSION_LIMIT`, default 10)
+on every run. The graph has no cycles today, so this is a defensive bound
+rather than a live constraint - it documents the intent and protects
+against a future cyclic edge looping forever, instead of relying on
+LangGraph's generic default.
+
+### Evals
+
+`backend/app/evals/dataset.py` holds a small set of golden cases, run by
+`backend/tests/test_evals.py` (marked `integration`, same real-API-key gate
+as above) against the real model:
+
+- **Ranking quality** - a breaking-news headline must outrank a routine
+  meeting; a routine meeting must outrank a low-relevance news item.
+  Checked structurally (comparing `priority` values), not by exact string.
+- **Grounding** - `compose_brief`'s output is checked by an LLM-as-judge
+  call for any fact (name, number, date, event) not present in the source
+  data, catching hallucination that a plumbing-level unit test (which only
+  proves the prompt is built correctly) can't.
+- **Tone adherence** - the same data composed with `tone="casual"` vs.
+  `tone="professional"` is judged pairwise for which reads more casual.
+
+These are regression tests for the LLM's actual reasoning, distinct from
+the unit tests elsewhere that use fakes to prove the code calls the LLM
+correctly - run them with `-m integration` alongside the rest.
+
 ## Frontend
 
 ```powershell
