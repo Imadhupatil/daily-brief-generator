@@ -4,6 +4,7 @@ langchain-core
 langchain-openai
 langgraph
 langgraph-checkpoint-sqlite
+aiosqlite
 guardrails-ai
 guardrails-ai-detect-pii
 feedparser
