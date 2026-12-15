@@ -90,6 +90,28 @@ Tests marked `integration` make real calls to OpenAI (and, for the PII
 guard, download/run a local Presidio model) and are skipped unless a real
 `OPENAI_API_KEY` is present; run them with `-m integration` instead.
 
+## Frontend
+
+```powershell
+cd "D:\Entrata Usecase\frontend"
+npm install
+npm run dev
+```
+
+Opens at `http://localhost:5173`, with `/api/*` proxied to the backend on
+port 8000 (so run the backend first). Flow: a one-time name "login"
+screen (stored in `localStorage`, no backend account) → a form that
+requests the browser's Geolocation permission and falls back to a manual
+city field only if it's denied/unavailable → the streamed ranking panel
+and brief → a Q&A box. Calendar events are never asked for: the backend
+generates a small randomized set per request.
+
+```powershell
+cd "D:\Entrata Usecase\frontend"
+npm test        # unit tests (vitest)
+npm run build   # typecheck + production build
+```
+
 ## Scaling for real users with different preferences
 
 This MVP is intentionally single-user-at-a-time and in-process. Moving it
