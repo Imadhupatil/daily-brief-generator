@@ -25,6 +25,11 @@ DEFAULT_FEEDS = [
     "http://feeds.bbci.co.uk/news/world/rss.xml",
     "https://www.theguardian.com/world/rss",
     "https://techcrunch.com/feed/",
+    # India-specific coverage: general/politics (timesofindia) and markets
+    # (moneycontrol), so interests like "indian politics" or "stock market"
+    # can match real articles instead of falling back to generic mock ones.
+    "https://timesofindia.indiatimes.com/rssfeedstopstories.cms",
+    "https://www.moneycontrol.com/rss/MCtopnews.xml",
 ]
 
 _MOCK_ARTICLES = [

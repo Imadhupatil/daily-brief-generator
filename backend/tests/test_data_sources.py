@@ -113,6 +113,15 @@ def test_default_feeds_do_not_include_dead_reuters_feed():
     assert not any("reuters" in feed for feed in DEFAULT_FEEDS)
 
 
+def test_default_feeds_include_india_coverage():
+    # The original 3 feeds (BBC/Guardian world, TechCrunch) never match
+    # interests like "indian politics" or "stock market" - add sources
+    # that actually cover India so those interests can surface real
+    # articles instead of silently falling back to generic mock ones.
+    assert any("timesofindia" in feed for feed in DEFAULT_FEEDS)
+    assert any("moneycontrol" in feed for feed in DEFAULT_FEEDS)
+
+
 def test_live_news_source_strips_html_from_summary(monkeypatch):
     html_rss = b"""<?xml version="1.0"?>
     <rss><channel>

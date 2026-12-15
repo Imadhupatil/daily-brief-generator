@@ -69,6 +69,16 @@ async def test_is_on_topic_false_for_unrelated_request():
     assert await is_on_topic("write me a poem about cats", llm) is False
 
 
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_real_openai_key(), reason="requires a real OPENAI_API_KEY")
+async def test_is_on_topic_true_for_a_news_topic_not_in_the_cached_articles():
+    # A request for news on a specific subject/region is the same kind of
+    # follow-up as "weather in a different city" - it should be answered
+    # by calling get_news again, not refused as off-topic.
+    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    assert await is_on_topic("what's happening in indian politics?", llm) is True
+
+
 def test_is_on_topic_is_async_so_it_never_blocks_the_event_loop():
     import asyncio
 
