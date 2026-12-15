@@ -70,3 +70,23 @@ def test_live_news_source_fetches_with_timeout_and_skips_a_hanging_feed(monkeypa
 
 def test_default_feeds_do_not_include_dead_reuters_feed():
     assert not any("reuters" in feed for feed in DEFAULT_FEEDS)
+
+
+def test_live_news_source_strips_html_from_summary(monkeypatch):
+    html_rss = b"""<?xml version="1.0"?>
+    <rss><channel>
+      <item>
+        <title>New AI model released</title>
+        <description>&lt;p&gt;An &lt;b&gt;AI&lt;/b&gt; breakthrough &lt;script&gt;alert(1)&lt;/script&gt; story.&lt;/p&gt;</description>
+      </item>
+    </channel></rss>"""
+
+    def fake_get(url, timeout=None):
+        return httpx.Response(200, content=html_rss, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+
+    result = LiveNewsSource().fetch(interests=["ai"])
+    summary = result["articles"][0]["summary"]
+    assert "<" not in summary and ">" not in summary
+    assert "AI" in summary

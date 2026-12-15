@@ -1,10 +1,22 @@
+import html
 import logging
+import re
 from typing import List
 
 import feedparser
 import httpx
 
 logger = logging.getLogger(__name__)
+
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+
+
+def _strip_html(text: str) -> str:
+    # RSS summary/description fields are frequently HTML and are fed
+    # verbatim into an LLM prompt downstream; stripping tags (and
+    # unescaping entities) reduces the surface for hidden markup or
+    # script content to influence prompt parsing.
+    return html.unescape(_HTML_TAG_RE.sub(" ", text)).strip()
 
 FEED_FETCH_TIMEOUT_SECONDS = 5.0
 
@@ -50,8 +62,8 @@ class LiveNewsSource:
             if parsed.bozo and not parsed.entries:
                 continue
             for entry in parsed.entries[:20]:
-                title = entry.get("title", "")
-                summary = entry.get("summary", "")
+                title = _strip_html(entry.get("title", ""))
+                summary = _strip_html(entry.get("summary", ""))
                 text = f"{title} {summary}".lower()
                 for interest in interests:
                     if interest.lower() in text:
