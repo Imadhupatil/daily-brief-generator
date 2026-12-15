@@ -1,5 +1,4 @@
 import type { RankedItem } from '../lib/types'
-import { PriorityRankingPanel } from './PriorityRankingPanel'
 import { QAPanel } from './QAPanel'
 
 interface Props {
@@ -31,8 +30,6 @@ export function BriefView({ status, ranking, briefText, flagged, threadId, error
 
   return (
     <div className="flex flex-col gap-4">
-      <PriorityRankingPanel items={ranking} />
-
       <div
         className="rounded-2xl border p-6 shadow-[var(--shadow)]"
         style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}
