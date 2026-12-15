@@ -1,0 +1,10 @@
+fastapi[all]
+python-dotenv
+langchain-core
+langchain-openai
+langgraph
+langgraph-checkpoint-sqlite
+guardrails-ai
+guardrails-ai-detect-pii
+feedparser
+httpx
