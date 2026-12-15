@@ -31,6 +31,25 @@ def test_mock_calendar_source_varies_across_calls():
     assert len(results) > 1
 
 
+def test_mock_calendar_source_tags_every_event_with_a_type():
+    # compose_brief needs to tell a meeting from a personal reminder (e.g.
+    # "dentist appointment") to mention each the right way.
+    valid_types = {"meeting", "routine", "reminder", "personal"}
+    for _ in range(20):
+        for event in MockCalendarSource().fetch()["events"]:
+            assert event["type"] in valid_types
+
+
+def test_mock_calendar_source_meeting_events_include_who_and_where():
+    meeting_templates = {t["title"] for t in EVENT_TEMPLATES if t["type"] == "meeting"}
+    assert meeting_templates, "fixture must include at least one meeting-type event"
+    for _ in range(50):
+        for event in MockCalendarSource().fetch()["events"]:
+            if event["title"] in meeting_templates:
+                assert event["with"]
+                assert event["location"]
+
+
 def test_factory_picks_mock_without_key(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     monkeypatch.delenv("OPENWEATHER_API_KEY", raising=False)

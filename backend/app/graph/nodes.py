@@ -5,16 +5,25 @@ from app.prompts.compose_brief import COMPOSE_PROMPT
 from app.prompts.rank_priorities import RANK_PROMPT
 
 
-def _compute_greeting(timezone):
+def _now_for_timezone(timezone):
     try:
-        now = datetime.now(ZoneInfo(timezone)) if timezone else datetime.now()
+        return datetime.now(ZoneInfo(timezone)) if timezone else datetime.now()
     except Exception:
-        now = datetime.now()
+        return datetime.now()
+
+
+def _compute_greeting(timezone):
+    now = _now_for_timezone(timezone)
     if now.hour < 12:
         return "Good morning"
     if now.hour < 18:
         return "Good afternoon"
     return "Good evening"
+
+
+def _compute_date_time(timezone):
+    now = _now_for_timezone(timezone)
+    return now.strftime("%A, %B %d, %Y"), now.strftime("%I:%M %p").lstrip("0")
 
 
 def make_fetch_data_node(tools, llm, calendar_source):
@@ -62,12 +71,19 @@ def make_rank_priorities_node(schema_guard):
 
 def make_compose_brief_node(llm):
     def compose_brief(state: dict) -> dict:
-        greeting = _compute_greeting(state.get("timezone"))
+        timezone = state.get("timezone")
+        greeting = _compute_greeting(timezone)
+        date_str, time_str = _compute_date_time(timezone)
+        fetched = state.get("fetched", {})
         prompt = COMPOSE_PROMPT.format(
             tone=state.get("tone", "neutral"),
             ranking=state["ranking"],
             user_name=state.get("user_name") or "",
             greeting=greeting,
+            date=date_str,
+            time=time_str,
+            weather=fetched.get("weather", {}),
+            calendar_events=fetched.get("calendar_events", []),
         )
         response = llm.invoke(prompt)
         return {"brief": response.content}

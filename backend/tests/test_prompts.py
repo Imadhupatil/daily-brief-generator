@@ -33,7 +33,16 @@ def test_rank_prompt_includes_json_schema_so_first_llm_call_sees_the_shape():
 
 
 def test_compose_prompt_has_format_fields():
-    COMPOSE_PROMPT.format(tone="casual", ranking="", user_name="Alex", greeting="Good morning")
+    COMPOSE_PROMPT.format(
+        tone="casual",
+        ranking="",
+        user_name="Alex",
+        greeting="Good morning",
+        date="Monday, January 1, 2026",
+        time="9:00 AM",
+        weather={},
+        calendar_events=[],
+    )
 
 
 def test_scope_classifier_prompt_has_no_question_interpolation():
