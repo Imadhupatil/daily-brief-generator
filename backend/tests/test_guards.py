@@ -4,6 +4,8 @@ import pytest
 from langchain_openai import ChatOpenAI
 
 from app.guards.ranking_guard import GuardrailsRankingGuard
+from app.guards.content_guard import GuardrailsContentGuard
+from app.guards.scope_guard import is_on_topic
 from app.guards.exceptions import RankingValidationError
 
 
@@ -35,3 +37,33 @@ def test_ranking_guard_raises_on_validation_failure():
     guard._llm = None
     with pytest.raises(RankingValidationError):
         guard.validate("irrelevant prompt")
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_real_openai_key(), reason="requires a real OPENAI_API_KEY")
+def test_content_guard_passes_clean_text():
+    guard = GuardrailsContentGuard()
+    passed, text = guard.check("The weather is sunny today.")
+    assert passed is True
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_real_openai_key(), reason="requires a real OPENAI_API_KEY")
+def test_content_guard_flags_pii():
+    guard = GuardrailsContentGuard()
+    passed, text = guard.check("Call me at 555-123-4567 to confirm.")
+    assert passed is False
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_real_openai_key(), reason="requires a real OPENAI_API_KEY")
+def test_is_on_topic_true_for_weather_question():
+    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    assert is_on_topic("what's the weather tomorrow?", llm) is True
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not _has_real_openai_key(), reason="requires a real OPENAI_API_KEY")
+def test_is_on_topic_false_for_unrelated_request():
+    llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+    assert is_on_topic("write me a poem about cats", llm) is False
