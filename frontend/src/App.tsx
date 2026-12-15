@@ -69,16 +69,22 @@ export default function App() {
 
       <SettingsBar settings={settings} onChange={setSettings} coords={coords} disabled={settingsLocked} />
 
-      <div className="flex-1 overflow-y-auto rounded-2xl border p-4" style={{ borderColor: 'var(--border)' }}>
-        {messages.length === 0 ? (
-          <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-            Hey {userName} — check your settings above, then hit "Generate my brief" to get started.
-          </p>
-        ) : (
+      {messages.length > 0 && (
+        <div
+          data-testid="chat-thread-panel"
+          className="flex-1 overflow-y-auto rounded-2xl border p-4"
+          style={{ borderColor: 'var(--border)' }}
+        >
           <ChatThread messages={messages} />
-        )}
-        <div ref={threadEndRef} />
-      </div>
+          <div ref={threadEndRef} />
+        </div>
+      )}
+
+      {messages.length === 0 && (
+        <p className="flex-1 text-sm" style={{ color: 'var(--text-muted)' }}>
+          Hey {userName} — check your settings above, then hit "Generate my brief" below to get started.
+        </p>
+      )}
 
       <ChatComposer
         mode={brief.threadId ? 'ask' : 'generate'}
