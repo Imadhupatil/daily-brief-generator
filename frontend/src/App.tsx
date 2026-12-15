@@ -81,7 +81,7 @@ export default function App() {
       )}
 
       {messages.length === 0 && (
-        <p className="flex-1 text-sm" style={{ color: 'var(--text-muted)' }}>
+        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
           Hey {userName} — check your settings above, then hit "Generate my brief" below to get started.
         </p>
       )}

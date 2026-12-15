@@ -20,4 +20,14 @@ describe('App idle state', () => {
     // button), not inside the surface that later holds real chat bubbles.
     expect(hint.closest('[data-testid="chat-thread-panel"]')).toBeNull()
   })
+
+  it('does not push the generate button far below the hint with a growing gap', () => {
+    localStorage.setItem('daily-brief-user-name', 'Madhu')
+    render(<App />)
+
+    const hint = screen.getByText(/check your settings above/i)
+    // flex-1 on this hint (in a flex-col h-screen parent) is what stretched
+    // it to fill the page, shoving the button down to the very bottom.
+    expect(hint.className.split(' ')).not.toContain('flex-1')
+  })
 })
